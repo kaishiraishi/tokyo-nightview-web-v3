@@ -35,6 +35,8 @@ export const writeStoredBuildingsEnabled = (enabled: boolean) => writeStoredFlag
 // それぞれ別のタイルに焼き込み済み（potentialSampler の DISPLAY_TILE_DIRS）。コンパスの分析には影響しない
 export type PotentialDisplayScope = 'top10' | 'mid' | 'all';
 const POTENTIAL_SCOPE_STORAGE_KEY = 'nightview.potentialScope';
+// 既定は「高・中」（上位 50%）。「高のみ」だと全域 10m 版では色の付く場所が少なく見えるため（2026-12-06）
+const DEFAULT_POTENTIAL_SCOPE: PotentialDisplayScope = 'mid';
 
 function isPotentialDisplayScope(value: string | null): value is PotentialDisplayScope {
     return value === 'top10' || value === 'mid' || value === 'all';
@@ -43,9 +45,9 @@ function isPotentialDisplayScope(value: string | null): value is PotentialDispla
 export function readStoredPotentialScope(): PotentialDisplayScope {
     try {
         const stored = window.localStorage.getItem(POTENTIAL_SCOPE_STORAGE_KEY);
-        return isPotentialDisplayScope(stored) ? stored : 'top10';
+        return isPotentialDisplayScope(stored) ? stored : DEFAULT_POTENTIAL_SCOPE;
     } catch {
-        return 'top10';
+        return DEFAULT_POTENTIAL_SCOPE;
     }
 }
 
