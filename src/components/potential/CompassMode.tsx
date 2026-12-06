@@ -33,18 +33,19 @@ export type CompassModeProps = {
 };
 
 // 文字盤の大きさ: main（container）の短辺に対する比率と、文字盤の中の Polar の円の比率（inset 7%）。
-// 目盛り（ベゼル）は文字盤の外へ 12% ずつはみ出す（全体 1.24 倍）。ふだんの目盛りは外径の 91% までなので、
-// 全体を短辺の約 1.08 倍にして、目盛りの先端がちょうど短辺に収まるようにする（デザインの比率）
-const DIAL_SCALE = 0.87;
+// 目盛り（ベゼル）は文字盤の外へ 12% ずつはみ出す（全体 1.24 倍）。強い方向の棒は外径いっぱい（半径 100/100）まで
+// 伸びるので、伸びきった棒の先端（線の丸い端を含む）が短辺の 98% に収まる大きさにする。
+// 以前の 0.87 はふだんの目盛りに合わせた値で、伸びた棒がカードの端で切れていた（2026-12-06）
+const DIAL_SCALE = 0.78;
 const DISK_SCALE = 0.86;
 const DIAL_SIZE = `calc(min(100cqw, 100cqh) * ${DIAL_SCALE})`;
 // 縮尺バーの長さ = 文字盤上で中心から range までの長さ（円の半径）
 const SCALE_BAR_WIDTH = `calc(min(100cqw, 100cqh) * ${DIAL_SCALE * DISK_SCALE * (DISC_RADIUS / CANVAS_SIZE)})`;
 
-// 読み取り値の 1 行。方位・距離はなぞった（タップした）位置、強度と値はその位置のセル
+// 読み取り値の 1 行。方位・距離はなぞった（タップした）位置、値はその位置のセル（× ボタンの手前に収まるよう強度は出さない）
 function readoutText(bearing: number, distance: number, cell: PolarCell | null) {
     const head = `${compassName(bearing)} ${Math.round(bearing)}° · ${formatDistance(Math.round(distance))}`;
-    return cell ? `${head} · 強度 ${Math.round(cell.visualStrength * 100)}% · 値 ${cell.rawValue.toFixed(3)}` : head;
+    return cell ? `${head} · 値 ${cell.rawValue.toFixed(3)}` : head;
 }
 
 // タップした位置の印。円の中心からの半径（距離に比例）を、canvas に対する割合で置く
