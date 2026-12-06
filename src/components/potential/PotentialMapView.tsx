@@ -29,7 +29,7 @@ import {
     type PotentialDisplayScope,
 } from '../../lib/storedSettings';
 import { type PotentialRange } from './prototypes/types';
-import { DISPLAY_TOP10_TILE_DIR, POTENTIAL_THRESHOLD, SAMPLING_TILE_DIR, type MapLocation } from '../../lib/potentialSampler';
+import { DISPLAY_TILE_DIRS, POTENTIAL_THRESHOLD, type MapLocation } from '../../lib/potentialSampler';
 import { usePotentialAnalysis } from '../../hooks/usePotentialAnalysis';
 import { useMapLibre, POTENTIAL_LAYER_ID, PLATEAU_LAYER_ID, setPotentialDisplayScope } from '../../hooks/useMapLibre';
 import { usePostPopups } from '../../hooks/usePostPopups';
@@ -555,7 +555,7 @@ export function PotentialMapView({ mode, onModeChange }: PotentialMapViewProps) 
                     <CompassMode
                         data={compassViewModel}
                         center={selectedLocation ?? currentLocation}
-                        tileDir={potentialScope === 'all' ? SAMPLING_TILE_DIR : DISPLAY_TOP10_TILE_DIR}
+                        tileDir={DISPLAY_TILE_DIRS[potentialScope]}
                         isLoading={compassIsSampling}
                         range={maxDistance}
                         onRangeChange={handleCompassRangeChange}

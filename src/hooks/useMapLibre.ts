@@ -3,6 +3,7 @@ import maplibregl from 'maplibre-gl';
 import { useGsiTerrainSource as createGsiTerrainSource } from 'maplibre-gl-gsi-terrain';
 import { DEFAULT_STYLE } from '../config/mapStyles';
 import { readStoredPotentialScope, type PotentialDisplayScope } from '../lib/storedSettings';
+import { DISPLAY_TILE_DIRS } from '../lib/potentialSampler';
 
 // ============================================
 // PLATEAU MVT Configuration
@@ -36,11 +37,9 @@ const AERIAL_TILE_URL = 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/
 
 // 閾値は生成時に焼き込み済みの WebP なので、通常のラスターソースとして読むだけでよい。
 // 閾値以下のタイルも透明な WebP として全て置いてある（404 だと MapLibre が親タイルで代用してしまうため）。
-// 表示する範囲（設定の PotentialDisplayScope）ごとに焼き込んだタイルを切り替える。'top10' は上位 10%
-// （POTENTIAL_DISPLAY_THRESHOLD）だけの表示用タイル、'all' はサンプリングと同じタイル。
+// 表示する範囲（設定の PotentialDisplayScope）ごとに焼き込んだタイルを切り替える（DISPLAY_TILE_DIRS）。
 function potentialTileUrl(scope: PotentialDisplayScope): string {
-    const dir = scope === 'all' ? 'NightViewPotential_tiles' : 'NightViewPotential_top10_tiles';
-    return `${import.meta.env.BASE_URL}${dir}/{z}/{x}/{y}.webp`;
+    return `${import.meta.env.BASE_URL}${DISPLAY_TILE_DIRS[scope]}/{z}/{x}/{y}.webp`;
 }
 
 export function setPotentialDisplayScope(map: maplibregl.Map, scope: PotentialDisplayScope) {
@@ -57,7 +56,9 @@ function addPotentialLayer(map: maplibregl.Map) {
             tiles: [potentialTileUrl(readStoredPotentialScope())],
             tileSize: POTENTIAL_TILE_SIZE,
             minzoom: 10,
-            maxzoom: 14,
+            // z15 は「高・中」の周りを 30m で計算し直した場所だけにある（scripts/make-dense-tiles.py）。
+            // ない場所は 404 になり、MapLibre が z14（90m）を拡大して表示するので、見た目は今までどおり
+            maxzoom: 15,
         });
     }
     if (!map.getLayer(POTENTIAL_LAYER_ID)) {

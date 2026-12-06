@@ -16,24 +16,28 @@ type ColorRampStop = {
 
 export const TILE_SIZE = 256;
 const SAMPLE_ZOOM = 14;
-export const MAX_POTENTIAL_VALUE = 0.161529;
+export const MAX_POTENTIAL_VALUE = 0.141706;
 // 地図に出すポテンシャルの閾値（「絞って探す」）。タイル生成時に焼き込み済み（scripts/bake-potential-tiles.py の
 // --threshold と一致させる）。クライアントでは方向・距離の ViewModel にも同じ値を渡す
 export const POTENTIAL_THRESHOLD = 0.006;
-// 地図の表示だけに使う閾値: z14 で光っている画素（POTENTIAL_THRESHOLD 以上）の上位 10%（potentialQuantiles の
-// 900/1000 位置）。public/NightViewPotential_top10_tiles に焼き込み済み。コンパスのサンプリングは
+// 地図の表示だけに使う閾値: z14 で光っている画素（POTENTIAL_THRESHOLD 以上）の上位 30%（potentialQuantiles の
+// 700/1000 位置 0.02341 を切り下げ。2026-11-26 に上位 10%（0.0580）→ 20%（0.0338）、2026-12-06 に 30% へ広げた）。public/NightViewPotential_top10_tiles に焼き込み済み
+// （ディレクトリ名と 'top10' の識別子は、保存済みの設定と互換を保つため旧名のまま）。コンパスのサンプリングは
 // POTENTIAL_THRESHOLD のタイルを読むので、弱い光も方向の強さに入る
-export const POTENTIAL_DISPLAY_THRESHOLD = 0.0538;
+export const POTENTIAL_DISPLAY_THRESHOLD = 0.0234;
+// 「高・中」の表示用: 上位 50%（potentialQuantiles の 500/1000 位置 0.01381 を切り下げ）。
+// public/NightViewPotential_mid_tiles に焼き込み済み（make-potential-tiles.sh の MID_THRESHOLD と一致させる）
+export const POTENTIAL_MID_DISPLAY_THRESHOLD = 0.0138;
 const TILE_CACHE = new Map<string, Promise<TileData | null>>();
 
 // Keep this in sync with scripts/make-potential-tiles.sh.
 export const POTENTIAL_COLOR_RAMP: ColorRampStop[] = [
     { value: 0, color: [20, 18, 30, 40] },
-    { value: 6.75e-16, color: [38, 25, 74, 90] },
-    { value: 0.001501, color: [86, 35, 102, 140] },
-    { value: 0.068621, color: [190, 75, 70, 200] },
-    { value: 0.161529, color: [255, 166, 0, 235] },
-    { value: 0.704804, color: [255, 239, 120, 255] },
+    { value: 7.8e-16, color: [38, 25, 74, 90] },
+    { value: 0.000853, color: [86, 35, 102, 140] },
+    { value: 0.042778, color: [190, 75, 70, 200] },
+    { value: 0.141706, color: [255, 166, 0, 235] },
+    { value: 0.706644, color: [255, 239, 120, 255] },
 ];
 
 function locationToTilePixel(location: MapLocation, zoom: number) {
@@ -53,15 +57,30 @@ function locationToTilePixel(location: MapLocation, zoom: number) {
     };
 }
 
-// サンプリング（方向・距離の分析）用は閾値 0.006 を焼き込んだタイル、表示用は上位 10% だけのタイル
+// サンプリング（方向・距離の分析）用は閾値 0.006 を焼き込んだタイル。地図の表示は、表示するスコアごとに
+// 焼き込んだタイルを使う（'top10' = 高のみ、'mid' = 高・中、'all' = 高・中・低 = サンプリングと同じタイル）
 export const SAMPLING_TILE_DIR = 'NightViewPotential_tiles';
-export const DISPLAY_TOP10_TILE_DIR = 'NightViewPotential_top10_tiles';
+export const DISPLAY_TILE_DIRS = {
+    top10: 'NightViewPotential_top10_tiles',
+    mid: 'NightViewPotential_mid_tiles',
+    all: SAMPLING_TILE_DIR,
+} as const;
 
 // タイルの RGBA を読む（キャッシュ）。範囲外などで読めなければ null
+// 1 枚は 256×256 の RGBA（256KB）。歩き回ると読むタイルが増え続けるので、古いものから捨てる（約 40MB まで）
+const TILE_CACHE_LIMIT = 160;
+// 読めなかったタイル（電波が弱い・範囲外）は、少し待ってから読み直せるようにする
+const TILE_RETRY_AFTER_MS = 30_000;
+
 export function loadPotentialTile(tileX: number, tileY: number, zoom: number, dir = SAMPLING_TILE_DIR) {
     const key = `${dir}/${zoom}/${tileX}/${tileY}`;
     const cached = TILE_CACHE.get(key);
-    if (cached) return cached;
+    if (cached) {
+        // 使ったタイルを末尾へ（Map は入れた順なので、先頭が一番長く使っていないもの）
+        TILE_CACHE.delete(key);
+        TILE_CACHE.set(key, cached);
+        return cached;
+    }
 
     const request = new Promise<TileData | null>((resolve) => {
         const image = new Image();
@@ -79,11 +98,22 @@ export function loadPotentialTile(tileX: number, tileY: number, zoom: number, di
             context.drawImage(image, 0, 0, TILE_SIZE, TILE_SIZE);
             resolve({ pixels: context.getImageData(0, 0, TILE_SIZE, TILE_SIZE).data });
         };
-        image.onerror = () => resolve(null);
+        image.onerror = () => {
+            // 失敗を覚えたままだと、一時的な通信の失敗でもその場所がずっと「データなし」になる
+            window.setTimeout(() => {
+                if (TILE_CACHE.get(key) === request) TILE_CACHE.delete(key);
+            }, TILE_RETRY_AFTER_MS);
+            resolve(null);
+        };
         image.src = `${import.meta.env.BASE_URL}${dir}/${zoom}/${tileX}/${tileY}.webp`;
     });
 
     TILE_CACHE.set(key, request);
+    while (TILE_CACHE.size > TILE_CACHE_LIMIT) {
+        const oldest = TILE_CACHE.keys().next().value;
+        if (oldest === undefined) break;
+        TILE_CACHE.delete(oldest);
+    }
     return request;
 }
 

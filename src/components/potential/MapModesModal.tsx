@@ -25,15 +25,22 @@ export type MapModesModalProps = {
 
 const SCOPES: Array<{ id: PotentialDisplayScope; label: string }> = [
     { id: 'top10', label: '高のみ' },
+    { id: 'mid', label: '高・中' },
     { id: 'all', label: '高・中・低' },
 ];
 
-// スコアの内訳。高 = 色の付く場所（閾値以上）の上位 10%（「高のみ」のタイルの閾値）、中 = 上位 10〜50%、低 = 残り。
+const SCOPE_DESCRIPTIONS: Record<PotentialDisplayScope, string> = {
+    top10: '夜景を特に楽しめそうな場所だけに色を付けます。',
+    mid: 'スコアが中以上の場所に色を付けます。',
+    all: 'スコアが低い場所から高い場所まで、すべてに色を付けます。',
+};
+
+// スコアの内訳。高 = 色の付く場所（閾値以上）の上位 30%（「高のみ」のタイルの閾値）、中 = 上位 30〜50%、低 = 残り。
 // 境目の値は z14 の順位表（potentialQuantiles）から求めるので、タイルを作り直しても数字がずれない
 const MEDIUM_UPPER_PERCENT = 50;
 const SCORE_BANDS = [
-    { label: '高', share: '上位 10%', from: POTENTIAL_DISPLAY_THRESHOLD, to: MAX_POTENTIAL_VALUE },
-    { label: '中', share: '上位 10〜50%', from: valueAtUpperPercent(MEDIUM_UPPER_PERCENT), to: POTENTIAL_DISPLAY_THRESHOLD },
+    { label: '高', share: '上位 30%', from: POTENTIAL_DISPLAY_THRESHOLD, to: MAX_POTENTIAL_VALUE },
+    { label: '中', share: '上位 30〜50%', from: valueAtUpperPercent(MEDIUM_UPPER_PERCENT), to: POTENTIAL_DISPLAY_THRESHOLD },
     { label: '低', share: '残り 50%', from: POTENTIAL_THRESHOLD, to: valueAtUpperPercent(MEDIUM_UPPER_PERCENT) },
 ];
 
@@ -76,7 +83,7 @@ function ScopeSelector({ scope, onChange }: { scope: PotentialDisplayScope; onCh
     const [showBreakdown, setShowBreakdown] = useState(false);
     const breakdownId = useId();
     return (
-        // 数字（上位 10%）は伝わりにくいので、スコアの高・中・低で表す。「高」は色の付く場所のうち上位 1 割
+        // 数字（上位 30%）は伝わりにくいので、スコアの高・中・低で表す。「高」は色の付く場所のうち上位 3 割
         <div>
         <div className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-1">
@@ -111,7 +118,7 @@ function ScopeSelector({ scope, onChange }: { scope: PotentialDisplayScope; onCh
             </div>
         </div>
         <p className="mt-2 text-[11px] leading-relaxed text-white/45">
-            {scope === 'top10' ? '夜景を特に楽しめそうな場所だけに色を付けます。' : 'スコアが低い場所から高い場所まで、すべてに色を付けます。'}
+            {SCOPE_DESCRIPTIONS[scope]}
         </p>
         {showBreakdown && <ScoreBreakdown id={breakdownId} />}
         </div>

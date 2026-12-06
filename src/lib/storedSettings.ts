@@ -30,14 +30,20 @@ const MOBILE_MAX_WIDTH = 768;
 export const readStoredBuildingsEnabled = () => readStoredFlag(BUILDINGS_STORAGE_KEY, window.innerWidth >= MOBILE_MAX_WIDTH);
 export const writeStoredBuildingsEnabled = (enabled: boolean) => writeStoredFlag(BUILDINGS_STORAGE_KEY, enabled);
 
-// 地図に出すポテンシャルの範囲。'top10' は光っている画素の上位 10%（POTENTIAL_DISPLAY_THRESHOLD）、
-// 'all' は閾値 0.006 以上のすべて。それぞれ別のタイルに焼き込み済み。コンパスの分析には影響しない
-export type PotentialDisplayScope = 'top10' | 'all';
+// 地図に出すポテンシャルの範囲。'top10' は光っている画素の上位 30%（名前は旧来のまま）（POTENTIAL_DISPLAY_THRESHOLD）、
+// 'mid' は上位 50%（POTENTIAL_MID_DISPLAY_THRESHOLD）、'all' は閾値 0.006 以上のすべて。
+// それぞれ別のタイルに焼き込み済み（potentialSampler の DISPLAY_TILE_DIRS）。コンパスの分析には影響しない
+export type PotentialDisplayScope = 'top10' | 'mid' | 'all';
 const POTENTIAL_SCOPE_STORAGE_KEY = 'nightview.potentialScope';
+
+function isPotentialDisplayScope(value: string | null): value is PotentialDisplayScope {
+    return value === 'top10' || value === 'mid' || value === 'all';
+}
 
 export function readStoredPotentialScope(): PotentialDisplayScope {
     try {
-        return window.localStorage.getItem(POTENTIAL_SCOPE_STORAGE_KEY) === 'all' ? 'all' : 'top10';
+        const stored = window.localStorage.getItem(POTENTIAL_SCOPE_STORAGE_KEY);
+        return isPotentialDisplayScope(stored) ? stored : 'top10';
     } catch {
         return 'top10';
     }
